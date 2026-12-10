@@ -285,7 +285,7 @@ def optimization_prediction(model,days_of_year, workers, workers_complete_cycle,
     weekly_diff_vars         = []
     weekly_diff_vars_per_day = []
     sorted_weeks             = sorted(week_to_days.keys())
-    safe_limit               = len(all_workers) * 10 * len(real_working_shift)
+    safe_limit               = len(all_workers) * 100 * len(real_working_shift)
 
     for week in sorted_weeks:
         days = set(week_to_days[week])
