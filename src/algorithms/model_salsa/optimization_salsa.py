@@ -489,25 +489,25 @@ def salsa_optimization(model, days_of_year, workers, workers_complete_cycle, rea
         weekly_diff_vars.append(diff_var)
         weekly_diff_vars_per_day.append(diff_var_per_day)
 
-        if weekly_diff_vars:
-            total_weekly_diff = model.NewIntVar(
-                0,
-                len(weekly_diff_vars) * 2 * safe_limit,
-                'total_biweekly_diff'
-            )
-            model.Add(total_weekly_diff == sum(weekly_diff_vars))
-            if percentage_of_importance_weekly_diff > 0:
-                objective_terms.append(total_weekly_diff * weekly_diff_weight)
+    if weekly_diff_vars:
+        total_weekly_diff = model.NewIntVar(
+            0,
+            len(weekly_diff_vars) * 2 * safe_limit,
+            'total_biweekly_diff'
+        )
+        model.Add(total_weekly_diff == sum(weekly_diff_vars))
+        if percentage_of_importance_weekly_diff > 0:
+            objective_terms.append(total_weekly_diff * weekly_diff_weight)
 
-        if weekly_diff_vars_per_day:
-            total_weekly_diff_per_day = model.NewIntVar(
-                0,
-                len(weekly_diff_vars_per_day) * 4 * safe_limit,
-                'total_weekly_diff_per_day'
-            )
-            model.Add(total_weekly_diff_per_day == sum(weekly_diff_vars_per_day))
-            if percentage_of_importance_weekly_diff_per_day > 0:
-                objective_terms.append(total_weekly_diff_per_day * weekly_diff_weight_per_day)
+    if weekly_diff_vars_per_day:
+        total_weekly_diff_per_day = model.NewIntVar(
+            0,
+            len(weekly_diff_vars_per_day) * 4 * safe_limit,
+            'total_weekly_diff_per_day'
+        )
+        model.Add(total_weekly_diff_per_day == sum(weekly_diff_vars_per_day))
+        if percentage_of_importance_weekly_diff_per_day > 0:
+            objective_terms.append(total_weekly_diff_per_day * weekly_diff_weight_per_day)
 
     # ===============================
     # 3.6. Diferença absoluta por semanas consecutivas
