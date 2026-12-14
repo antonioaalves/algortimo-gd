@@ -501,6 +501,7 @@ class AlcampoDataModel(BaseDescansosDataModel):
                 retrieved_params.get('max_solver_time_in_seconds'),
                 self.config_manager,
             )
+            algorithm_treatment_params['posto_id'] = int(self.auxiliary_data.get('current_posto_id'))
             self.auxiliary_data['max_solver_time_in_seconds'] = max_solver_time
             algorithm_treatment_params['max_solver_time_in_seconds'] = max_solver_time
             self.auxiliary_data['algorithm_name'] = algorithm_name
