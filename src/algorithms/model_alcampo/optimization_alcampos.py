@@ -338,17 +338,17 @@ def optimization_prediction(model,days_of_year, workers, workers_complete_cycle,
         weekly_diff_vars.append(diff_var)
         weekly_diff_vars_per_day.append(diff_var_per_day)
 
-        if weekly_diff_vars:
-            total_weekly_diff = model.NewIntVar(0, len(weekly_diff_vars) * 2 * safe_limit, 'total_biweekly_diff')
-            model.Add(total_weekly_diff == sum(weekly_diff_vars))
-            if percentage_of_importance_weekly_diff > 0:
-                objective_terms.append(total_weekly_diff * weekly_diff_weight)
+    if weekly_diff_vars:
+        total_weekly_diff = model.NewIntVar(0, len(weekly_diff_vars) * 2 * safe_limit, 'total_biweekly_diff')
+        model.Add(total_weekly_diff == sum(weekly_diff_vars))
+        if percentage_of_importance_weekly_diff > 0:
+            objective_terms.append(total_weekly_diff * weekly_diff_weight)
 
-        if weekly_diff_vars_per_day:
-            total_weekly_diff_per_day = model.NewIntVar(0, len(weekly_diff_vars_per_day) * 4 * safe_limit, 'total_weekly_diff_per_day')
-            model.Add(total_weekly_diff_per_day == sum(weekly_diff_vars_per_day))
-            if percentage_of_importance_weekly_diff_per_day > 0:
-                objective_terms.append(total_weekly_diff_per_day * weekly_diff_weight_per_day)
+    if weekly_diff_vars_per_day:
+        total_weekly_diff_per_day = model.NewIntVar(0, len(weekly_diff_vars_per_day) * 4 * safe_limit, 'total_weekly_diff_per_day')
+        model.Add(total_weekly_diff_per_day == sum(weekly_diff_vars_per_day))
+        if percentage_of_importance_weekly_diff_per_day > 0:
+            objective_terms.append(total_weekly_diff_per_day * weekly_diff_weight_per_day)
 
     # ===============================
     # 2 No workers in a day
@@ -644,14 +644,14 @@ def optimization_prediction(model,days_of_year, workers, workers_complete_cycle,
         for d in days_of_year:
             for w in all_workers:
                 if w in out_workers:
-                    w_shifts = sum(shift.get((w, d, s), 0) for s in real_working_shift + ['Mot', 'TC'])
+                    w_shifts = sum(shift.get((w, d, s), 0) for s in real_working_shift + ['MoT', 'TC'])
                     w_worked_day = model.NewBoolVar(f"worked_same_day_{w}_{d}")
                     model.Add(w_shifts >= 1).OnlyEnforceIf(w_worked_day)
                     model.Add(w_shifts == 0).OnlyEnforceIf(w_worked_day.Not())
                     for outie in out_workers[w]:
                         if outie in workers_past and w in workers_past:
                             continue
-                        w_shifts = sum(shift.get((outie, d, s), 0) for s in real_working_shift + ['Mot', 'TC'])
+                        w_shifts = sum(shift.get((outie, d, s), 0) for s in real_working_shift + ['MoT', 'TC'])
                         outie_worked_day = model.NewBoolVar(f"worked_same_day_{w}_{outie}_{d}")
                         model.Add(w_shifts >= 1).OnlyEnforceIf(outie_worked_day)
                         model.Add(w_shifts == 0).OnlyEnforceIf(outie_worked_day.Not())

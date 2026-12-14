@@ -547,7 +547,10 @@ def solve(
         
         # Save to Excel
         try:
-            final_filename = output_filename + "_" + str(posto_id) + ".xlsx"
+            if posto_id:
+                final_filename = output_filename + "_" + str(posto_id) + ".xlsx"
+            else:
+                final_filename = output_filename + ".xlsx"
             os.makedirs(os.path.dirname(final_filename), exist_ok=True)
             days_of_year_sorted = sorted(days_of_year)
 
