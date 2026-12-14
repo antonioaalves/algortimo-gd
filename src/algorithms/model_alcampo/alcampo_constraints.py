@@ -572,7 +572,7 @@ def no_free__days_close(model, shift, workers, working_days, cxx, contract_type,
             continue
         # Only apply this constraint for workers with contract_type 6
         # Collect all workdays for this worker
-        all_work_days = set(d for d in working_days[w] if d % 7 not in [6, 7] and period[0] < d < period[1])
+        all_work_days = set(d for d in working_days[w] if d % 7 not in [6, 0] and period[0] < d < period[1])
         all_work_days = sorted(list(all_work_days | closed_holidays))
         if contract_type[w] in [4, 5]:
             # For contract type 5, limit consecutive free days differently

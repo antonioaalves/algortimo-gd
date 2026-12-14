@@ -46,6 +46,7 @@ def configured_max_solver_time(algorithm_treatment_params: Optional[Dict[str, An
 
 #----------------------------------------SOLVER-----------------------------------------------------------
 def solve(
+    posto_id: int,
     model: cp_model.CpModel, 
     days_of_year: List[int], 
     workers: List[int], 
@@ -73,7 +74,7 @@ def solve(
     use_phase_saving: bool = True,
     log_search_progress: bool = 0,
     log_callback: Optional[Callable[[str], None]] = None,
-    output_filename: str = os.path.join(get_config_manager().paths.get_output_dir(), 'working_schedule.xlsx'),
+    output_filename: str = os.path.join(get_config_manager().paths.get_output_dir(), 'working_schedule'),
     debug_vars: Optional[Dict[str, cp_model.IntVar]] = None,  # Add this parameter
 ) -> pd.DataFrame:
     """
@@ -546,7 +547,8 @@ def solve(
         
         # Save to Excel
         try:
-            os.makedirs(os.path.dirname(output_filename), exist_ok=True)
+            final_filename = output_filename + "_" + str(posto_id) + ".xlsx"
+            os.makedirs(os.path.dirname(final_filename), exist_ok=True)
             days_of_year_sorted = sorted(days_of_year)
 
             time_worked_shift_row_after = {f"Time_Worked_{s}": [f"Time_Worked_{s}"] + [time_worked_day_shift_after[f"time_worked_day_{s}"][i] for i in range(len(days_of_year_sorted))] for s in real_working_shift}
@@ -566,8 +568,8 @@ def solve(
                 for value in real_working_shift:
                     df2.loc[len(df2)] = [f"Sister_Section_{value}"] + [h_plus.get((i, value), -1) for i in range(len(days_of_year_sorted))]
 
-            df2.to_excel(output_filename, index=False)
-            logger.info(f"Schedule saved to: {output_filename}")
+            df2.to_excel(final_filename, index=False)
+            logger.info(f"Schedule saved to: {final_filename}")
         except Exception as e:
             logger.warning(f"Could not save to Excel: {str(e)}")
         

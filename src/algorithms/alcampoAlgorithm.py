@@ -293,7 +293,7 @@ class AlcampoAlgorithm(BaseAlgorithm):
             out_workers = adapted_data["out_workers"]
             data_demissao = adapted_data["data_demissao"]
             data_admissao = adapted_data["data_admissao"]
-
+            posto_id = adapted_data["posto_id"]
 
             # Extract algorithm parameters
             shifts = self.parameters["shifts"]
@@ -366,8 +366,7 @@ class AlcampoAlgorithm(BaseAlgorithm):
             #free_day_next_2c(model, shift, workers, working_days, closed_holidays, period, complete_cycle_days, locked_days)
             
             # Limit consecutive free days during the week
-            #temporariamente desativada
-            #no_free__days_close(model, shift, workers, working_days, cxx, contract_type, closed_holidays, days_of_year, period, locked_days, complete_cycle_days)
+            no_free__days_close(model, shift, workers, working_days, cxx, contract_type, closed_holidays, days_of_year, period, locked_days, complete_cycle_days)
             
             # Space LQs constraint
             space_LQs(model, shift, workers, working_days, l_q, matriz_calendario_gd)
@@ -404,7 +403,7 @@ class AlcampoAlgorithm(BaseAlgorithm):
             work_day_hours = {}
             h_plus = {}
             eci_sibling_results_flag = False
-            schedule_df, feriados_domingos_compens = solve(model, days_of_year, workers_complete, sundays, sorted(holidays), shift, shifts, real_working_shift, work_day_hours, pessObj,
+            schedule_df, feriados_domingos_compens = solve(posto_id, model, days_of_year, workers_complete, sundays, sorted(holidays), shift, shifts, real_working_shift, work_day_hours, pessObj,
                                                      workers_past, h_plus, contingente_t, [], [], [], eci_sibling_results_flag, period, index_to_date, dummy_workers, workers_with_dummy,
                                                      pd.Series(['Worker'] + (unique_dates)),
                                                      max_time_seconds=self.max_solver_time_in_seconds,

@@ -37,7 +37,6 @@ def read_data_alcampo(medium_dataframes: Dict[str, pd.DataFrame], shifts: List[s
         
         if missing_dataframes:
             raise ValueError(f"Missing required DataFrames: {missing_dataframes}")
-        
         # Extract DataFrames
         # matriz_colaborador_gd = pd.read_csv('data/csvs/matriz_colaborador_alcampos3.csv', sep=';',  engine='python')
         # matriz_estimativas_gd = pd.read_csv('data/csvs/matriz_estimativas_alcampos2.csv', sep=',',  engine='python',index_col=0)
@@ -50,6 +49,7 @@ def read_data_alcampo(medium_dataframes: Dict[str, pd.DataFrame], shifts: List[s
         matriz_annual_variables = algorithm_treatment_params["df_annual_variables"]
         matriz_process_rules_gd = algorithm_treatment_params.get('df_process_rules', pd.DataFrame())
         matriz_past_lds_gd = algorithm_treatment_params.get('df_pro_emp_mov', pd.DataFrame())
+        posto_id = algorithm_treatment_params.get('posto_id', [])
         if matriz_process_rules_gd is None:
             matriz_process_rules_gd = pd.DataFrame()
         else:
@@ -1065,6 +1065,7 @@ def read_data_alcampo(medium_dataframes: Dict[str, pd.DataFrame], shifts: List[s
             "out_workers": out_workers,
             "data_demissao": data_demissao,
             "data_admissao": data_admissao,
+            "posto_id": posto_id,
         }
         
     except Exception as e:
