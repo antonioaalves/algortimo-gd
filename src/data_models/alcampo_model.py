@@ -482,6 +482,9 @@ class AlcampoDataModel(BaseDescansosDataModel):
                 params_names_list=params_names_list,
             ) or {}
             algorithm_name = ''
+            retrieved_params['NUM_DIAS_CONS'] = 10
+            retrieved_params['ld_sunday_param'] = 1
+            retrieved_params['ld_holiday_param'] = 1
             for param_name in params_names_list:
                 if param_name == 'max_solver_time_in_seconds':
                     continue

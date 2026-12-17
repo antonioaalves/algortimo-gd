@@ -20,13 +20,14 @@ def global_compensation_days(model, shift, workers, working_days, special_days, 
         if w in sunday_rules:
             last_compensation_d = sunday_rules[w]["compensation_limit"][max(sunday_rules[w]["compensation_limit"])]
         biggest_limit = last_compensation_f if last_compensation_f > last_compensation_d else last_compensation_d
-
+        if len(working_days[w]) == 0:
+            continue
         last_day = max(working_days[w])
         for d in range(last_day + 1, last_day + biggest_limit + 1):
             shift[(w, d, 'LD')] = model.NewBoolVar(f"{w}_Day{d}_LD")
 
     contingent_t = compensation_days(model, shift, workers, working_days, special_days, week_to_days, working_shift, fixed_lds, l_d,
-                                                  fixed_days_off, fixed_LQs, worker_absences, vacation_days, period, holiday_past_lds, closed_holidays, dummy_workers, workers_with_dummy)
+                                     fixed_days_off, fixed_LQs, worker_absences, vacation_days, period, holiday_past_lds, closed_holidays, dummy_workers, workers_with_dummy)
 
     #contingent_d, total_lds_d = compensation_days(model, shift, workers, working_days, set(sundays), set(holidays), override_holiday_sunday, week_to_days, working_shift, sunday_rules, fixed_lds,
     #                                                  fixed_days_off, fixed_LQs, worker_absences, vacation_days, period, "sunday", sunday_past_lds, closed_holidays, dummy_workers, workers_with_dummy)
@@ -309,7 +310,7 @@ def maximum_continuous_working_special_days(model, shift, special_days, workers,
         if contract_type[w] in [4,5,6]:  # Check contract type for worker w
             for d in range(len(special_days) - max_days):  # Start from the first day and check each possible 7-day window
                 # Sum all working shifts over a sliding window of contract maximum + 1 consecutive days
-                if d + max_days < period[0] or d > period[1]:
+                if special_days[d] + max_days < period[0] or special_days[d] > period[1]:
                     continue
                 next_special_days = special_days[d:d+max_days + 1]
                 if len([days_comp for days_comp in next_special_days if days_comp not in complete_cycle_days[w] and days_comp not in locked_days[w]]) == 0:
@@ -790,6 +791,7 @@ def free_days_week_4_5(model, shift, workers, week_to_days, working_days, data_a
             tipo_contrato = contract_type.get(w, 0)
             actual_days_in_week = len(week_work_days)  # Total days in this week
             # If this is an admissao or demissao week, apply proportional calculation
+            required_free_days = 0
             if tipo_contrato >= 5:
                 if (tipo_contrato == 8 and work_days_per_week[w][week - 1] == 6) or tipo_contrato == 6:
                     required_free_days = 1

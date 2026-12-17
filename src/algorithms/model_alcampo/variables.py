@@ -68,6 +68,7 @@ def decision_variables(model, workers, shifts, first_day, last_day, absences, va
     shifts2.remove('F')
     shifts2.remove('-')
     shifts2.remove('LQ')
+    shifts2.remove('LD')
     shifts2.remove('TC')
     shifts2.remove('MoT')
     shifts2 = [x for x in shifts2 if x not in real_working_shift]
@@ -140,10 +141,12 @@ def decision_variables(model, workers, shifts, first_day, last_day, absences, va
                     for value in real_working_shift:
                         if d in shift_set[f"shift_{value}_set"]:
                             shift[(w, d, value)] = model.NewBoolVar(f"{w}_Day{d}_{value}")
-                if d % 7 in [1, 5, 6] or (contract_type[w] == 6 and d  not in special_days): #sexta e segunda tb podem ser lq 
+                if d % 7 in [1, 5, 6] or (contract_type[w] == 6 and d not in special_days): #sexta e segunda tb podem ser lq 
                     shift[(w, d, 'LQ')] = model.NewBoolVar(f"{w}_Day{d}_LQ")
                 if d in special_days:
                     shift[(w, d, 'TC')] = model.NewBoolVar(f"{w}_Day{d}_TC")
+                if d not in special_days:
+                    shift[(w, d, 'LD')] = model.NewBoolVar(f"{w}_Day{d}_LD")
 
         add_var(model, shift, w, absence_set, 'A')
         add_var(model, shift, w, vacation - fixed_days_set - fixed_LQs_set, 'V')

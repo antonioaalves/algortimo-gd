@@ -995,7 +995,7 @@ def read_data_alcampo(medium_dataframes: Dict[str, pd.DataFrame], shifts: List[s
 
         for w in workers:
             if contract_type[w] == 6:
-                l_d[w] =  l_d[w] + tc[w] 
+                l_d[w] =  l_d[w] + tc[w] #confirmar isto
             elif contract_type[w] in [4,5]:
                 total_l[w] = total_l[w] - tc[w]        
             logger.info(f"Worker {w} L_D adjusted: {l_d[w]}, total L: {total_l[w]} based on contract type {contract_type[w]}")
