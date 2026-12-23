@@ -342,20 +342,26 @@ def read_data_alcampo(medium_dataframes: Dict[str, pd.DataFrame], shifts: List[s
         min_calendar_date = matriz_calendario_gd['schedule_day'].min()
         max_calendar_date = matriz_calendario_gd['schedule_day'].max()
 
-        jan1 = matriz_estimativas_gd.loc[
+        jan_first = matriz_estimativas_gd.loc[
         (matriz_estimativas_gd['schedule_day'].dt.month == 1) &
         (matriz_estimativas_gd['schedule_day'].dt.day == 1) &
         (matriz_estimativas_gd['schedule_day'].dt.year == year)
         ]
 
-        dec31 = matriz_estimativas_gd.loc[
+        dec_first = matriz_estimativas_gd.loc[
+        (matriz_estimativas_gd['schedule_day'].dt.month == 12) &
+        (matriz_estimativas_gd['schedule_day'].dt.day == 1) &
+        (matriz_estimativas_gd['schedule_day'].dt.year == year)
+        ]['index'].iloc[0]
+
+        dec_last = matriz_estimativas_gd.loc[
         (matriz_estimativas_gd['schedule_day'].dt.month == 12) &
         (matriz_estimativas_gd['schedule_day'].dt.day == 31) &
         (matriz_estimativas_gd['schedule_day'].dt.year == year)
         ]
     
-        min_day_year = jan1['index'].iloc[0] if not jan1.empty else 1
-        max_day_year = dec31['index'].iloc[0] if not dec31.empty else 365
+        min_day_year = jan_first['index'].iloc[0] if not jan_first.empty else 1
+        max_day_year = dec_last['index'].iloc[0] if not dec_last.empty else 365
 
         logger.info(f"Calendar date range: {min_calendar_date} to {max_calendar_date}")
         logger.info(f"Calendar day of year range: {min_day_year} to {max_day_year}")
@@ -956,13 +962,13 @@ def read_data_alcampo(medium_dataframes: Dict[str, pd.DataFrame], shifts: List[s
                 total_l_dom_or_sab[w] = int(worker_row.get('l_dom_or_sab', 0))
                 c2d[w] = int(worker_row.get('c2d', 0))
                 c3d[w] = int(worker_row.get('c3d', 0))
-                l_d[w] = int(worker_row.get('l_d', 0))
                 if contract_type[w] == 6:
                     l_q[w] = int(worker_row.get('l_q', 0)) + c3d[w] + c2d[w]
                 else:
                     l_q[w] = int(worker_row.get('l_q', 0))
                 cxx[w] = int(worker_row.get('cxx', 0))
                 tc[w] = int(worker_row.get('tc', 0)) #nome anterior da coluna: dofhc
+                l_d[w] = int(worker_row.get('l_d', 0)) + tc[w]
 
                 size = len(worker_data)
                 if size > 1:
@@ -991,15 +997,7 @@ def read_data_alcampo(medium_dataframes: Dict[str, pd.DataFrame], shifts: List[s
                     f"L_D: {l_d[w]}, "
                     f"CXX: {cxx[w]}, "
                     f"TC: {tc[w]}")
-        logger.info(f"annual variables: {annual_variables}")
-
-        for w in workers:
-            if contract_type[w] == 6:
-                l_d[w] =  l_d[w] + tc[w] #confirmar isto
-            elif contract_type[w] in [4,5]:
-                total_l[w] = total_l[w] - tc[w]        
-            logger.info(f"Worker {w} L_D adjusted: {l_d[w]}, total L: {total_l[w]} based on contract type {contract_type[w]}")
-        
+        logger.info(f"annual variables: {annual_variables}")        
         logger.info("[OK] Data processing completed successfully")
         # =================================================================
         # 13. RETURN ALL PROCESSED data
@@ -1066,6 +1064,7 @@ def read_data_alcampo(medium_dataframes: Dict[str, pd.DataFrame], shifts: List[s
             "data_demissao": data_demissao,
             "data_admissao": data_admissao,
             "posto_id": posto_id,
+            "dec_first": dec_first,
         }
         
     except Exception as e:

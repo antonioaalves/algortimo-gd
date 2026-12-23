@@ -281,7 +281,7 @@ def solve(
                 compensation_days_off[w] = []
 
 
-                logger.info(f"Processing worker {w}")
+                logger.info(f"Processing past worker {w}")
 
                 for d in days_of_year_sorted:
                     day_assignment = None
@@ -561,7 +561,7 @@ def solve(
                 df_past = pd.DataFrame(table_data_past, columns=columns)
                 df2 = pd.concat([df, df_past], ignore_index=True)
                 for value in real_working_shift:
-                    df2.loc[len(df2)] = [f"Original_{value}"] + [time_worked_day_shift[f"time_worked_day_{day_assignment}"][i] for i in range(len(days_of_year_sorted))]
+                    df2.loc[len(df2)] = [f"Original_{value}"] + [time_worked_day_shift[f"time_worked_day_{value}"][i] for i in range(len(days_of_year_sorted))]
             else:
                 df2 = df.copy()
             for value in real_working_shift:

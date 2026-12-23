@@ -567,6 +567,45 @@ def free_day_next_2c(model, shift, workers, working_days, closed_holidays, perio
                 model.AddBoolOr([has_saturday_special.Not(), has_sunday_special.Not()]).OnlyEnforceIf(has_weekend_special.Not())
                 model.Add(shift.get((w, day, "LQ"), 0) == 1).OnlyEnforceIf(has_weekend_special)
 
+def consecutive_3_free_days(model, shift, workers, working_days, contract_type, fixed_days, fixed_LQs, period, complete_cycle_days):
+    for w in workers:
+        all_days_off = set(fixed_days[w].union(fixed_LQs[w]))
+        all_work_days = [d for d in working_days[w] if period[0] - 4 < d < period[1] and d not in complete_cycle_days[w]]
+        max_continuous_free_days = 3
+
+        # Create boolean variables for each day indicating if it's a free day (L, F, or LQ)
+        free_day_vars = {}
+        for d in all_work_days:
+            free_day = model.NewBoolVar(f"free_day_{w}_{d}")
+            
+            # Sum the L, F, and LQ shifts for this day
+            free_shift_sum = sum(shift.get((w, d, shift_type), 0) for shift_type in ["L", "F", "LQ", "LD"])
+
+            # Link the boolean variable to whether any free shift is assigned
+            model.Add(free_shift_sum >= 1).OnlyEnforceIf(free_day)
+            model.Add(free_shift_sum == 0).OnlyEnforceIf(free_day.Not())
+            
+            free_day_vars[d] = free_day
+        
+        # For each consecutive triplet of days in the worker's schedule
+        for i in range(len(all_work_days) - max_continuous_free_days):
+            # Get the sequence of consecutive day indices
+            day_sequence = all_work_days[i:i + max_continuous_free_days + 1]
+
+            if all(day in all_days_off for day in day_sequence):
+                continue
+            # Check if all days in the sequence are actually consecutive (no gaps)
+            is_consecutive = all(
+                day_sequence[j + 1] == day_sequence[j] + 1 
+                for j in range(len(day_sequence) - 1)
+            )
+            
+            # Only apply constraint if days are actually consecutive
+            if is_consecutive:
+                # At least one of the (max_continuous_free_days + 1) consecutive days must NOT be a free day
+                # This prevents having more than max_continuous_free_days consecutive free days
+                model.AddBoolOr([free_day_vars[day].Not() for day in day_sequence])
+
 def no_free__days_close(model, shift, workers, working_days, cxx, contract_type, closed_holidays, days_of_year, period, locked_days, complete_cycle):
     for w in workers:
         if contract_type[w] <= 3:
@@ -666,9 +705,6 @@ def LQ_attribution(model, shift, workers_no_contract_changes, working_days, t_lq
                             and get_annual_variables(annual_variables, w, d, "c2d") == True and (w, d, "LQ") in shift]
         real_lq = t_lq[w] - c2d[w] - c3d[w]
         if real_lq >= 0 and contract_type[w] == 6:
-            print(w, real_lq)
-            print(special_days)
-            print([d for d in worker_days if d % 7 not in [1, 5, 6] and d not in special_days])
             model.Add(sum(shift.get((w, d, 'LQ'), 0) for d in worker_days if d % 7 not in [1, 5, 6] and d not in special_days) == real_lq)
 
         model.Add(sum(shift[(w, d, 'LQ')] for d in worker_days if (w, d, 'LQ') in shift) == t_lq.get(w, 0))
@@ -681,12 +717,14 @@ def LQ_attribution(model, shift, workers_no_contract_changes, working_days, t_lq
 
         model.Add(lq_sat == t_lq.get(w, 0))
 
-def day2_quality_weekend(model, shift, workers, working_days, sundays, c2d, contract_type, closed_holidays, year_range, locked_days, complete_cycle_days):
+def day2_quality_weekend(model, shift, workers, working_days, sundays, c2d, contract_type, closed_holidays, year_range, locked_days, complete_cycle_days, dec_first):
     quality_2weekend_vars = {}
     for w in workers:
         if contract_type[w] in [4, 5, 6]:
             quality_2weekend_vars[w] = []
             for d in working_days[w]:
+                if d > dec_first:
+                    continue
                 # Check if d is a Sunday and d-1 (Saturday) is in worker's working days or is a closed holiday
                 if d in sundays and (d - 1 in working_days[w] or d - 1 in closed_holidays) and year_range[0] < d <= year_range[1] \
                     and d not in locked_days[w] and d not in complete_cycle_days[w] and d - 1 not in locked_days[w] and d - 1 not in complete_cycle_days[w]:  
@@ -709,8 +747,8 @@ def day2_quality_weekend(model, shift, workers, working_days, sundays, c2d, cont
                     # Different conditions based on whether Saturday is a working day or a closed holiday
                     if d - 1 in working_days[w]:
                         has_day_off_on_saturday = model.NewBoolVar(f"has_day_off_on_saturday_{w}_{d-1}")
-                        model.Add(shift.get((w, d - 1, "LQ"), 0) + shift.get((w, d - 1, "L"), 0) == 1).OnlyEnforceIf(has_day_off_on_saturday)
-                        model.Add(shift.get((w, d - 1, "LQ"), 0) + shift.get((w, d - 1, "L"), 0) == 0).OnlyEnforceIf(has_day_off_on_saturday.Not())
+                        model.Add(shift.get((w, d - 1, "LQ"), 0) + shift.get((w, d - 1, "L"), 0) + shift.get((w, d - 1, "F"), 0) == 1).OnlyEnforceIf(has_day_off_on_saturday)
+                        model.Add(shift.get((w, d - 1, "LQ"), 0) + shift.get((w, d - 1, "L"), 0) + shift.get((w, d - 1, "F"), 0) == 0).OnlyEnforceIf(has_day_off_on_saturday.Not())
                         if is_sunday_closed_holiday:
                             # Sunday is a closed holiday, so we only need LQ on Saturday
                             model.Add(has_day_off_on_saturday == quality_weekend_2)
@@ -759,7 +797,7 @@ def free_days_week_2_3(model, shift, workers, working_days, holidays, week_to_da
                             model.Add(sum(terms) + shift[(w, d2, '-')] <= 1)
 
 def free_days_week_4_5(model, shift, workers, week_to_days, working_days, data_admissao, data_demissao, fixed_days_off,
-                   fixed_LQs, contract_type, work_days_per_week, period, complete_cycle_days, locked_days, closed_days):
+                       fixed_LQs, contract_type, work_days_per_week, period, complete_cycle_days, locked_days, closed_days):
     for w in workers:
         if contract_type[w] not in [4, 5]:
             continue
@@ -811,10 +849,7 @@ def free_days_week_4_5(model, shift, workers, week_to_days, working_days, data_a
             # Only add constraint if we require at least 1 free day
             if required_free_days >= 0:
                 # Create a sum of free shifts for this worker in the current week
-                if contract_type[w] == 6:
-                    free_shift_sum = sum(shift.get((w, d, shift_type), 0) for d in week_work_days for shift_type in ["L", "LD"])
-                else:
-                    free_shift_sum = sum(shift.get((w, d, shift_type), 0) for d in week_work_days for shift_type in ["L", "LQ", "LD"])
+                free_shift_sum = sum(shift.get((w, d, shift_type), 0) for d in week_work_days for shift_type in ["L", "LD"])
                 #logger.info(f"Adding constraint for Worker {w}, Week {week}, Required Free Days: {required_free_days}, Free Shift Sum Variable: {free_shift_sum}")
                 if required_free_days == 2:
                     if (len(week_work_days) >= 2):
@@ -833,10 +868,6 @@ def free_days_week_4_5(model, shift, workers, week_to_days, working_days, data_a
                     if (len(week_work_days) >= 1):
                         if is_admissao_week or is_demissao_week:
                             model.Add(free_shift_sum <= required_free_days)
-                        elif contract_type[w] == 6:
-                            model.Add(sum(shift.get((w, d, 'L'), 0) for d in week_work_days) <= 1)
-                            model.Add(free_shift_sum <= 2)
-                            model.Add(free_shift_sum > 0)
                         else:
                             model.Add(free_shift_sum == required_free_days)
                 elif required_free_days == 0:
@@ -846,7 +877,7 @@ def free_days_week_4_5(model, shift, workers, week_to_days, working_days, data_a
                         model.Add(free_shift_sum == required_free_days)
 
 def free_days_week_6(model, shift, workers, week_to_days, working_days, data_admissao, data_demissao, fixed_days_off, fixed_LQs, contract_type, 
-                    period, complete_cycle_days, locked_days, closed_days, quality_2weekend_vars, quality_3weekend_vars):
+                     period, complete_cycle_days, locked_days, closed_days, quality_2weekend_vars, quality_3weekend_vars):
     for w in workers:
         if contract_type[w] != 6:
             continue
@@ -915,7 +946,7 @@ def free_days_week_6(model, shift, workers, week_to_days, working_days, data_adm
                                     #permitir c2d e c3d
                                     model.Add(free_shift_sum >= 2).OnlyEnforceIf(has_saturday_quality)
                                     model.Add(free_shift_sum <= 3).OnlyEnforceIf(has_saturday_quality)
-                                    #model.Add(sum(shift.get((w, d, s), 0) for d in week_work_days for s in ["L", "LD", "LQ"] if d < saturday - 1) == 0).OnlyEnforceIf(has_saturday_quality)
+                                    model.Add(sum(shift.get((w, week_work_days[0], s), 0) for s in ["L", "LD", "LQ"]) == 0).OnlyEnforceIf(has_saturday_quality)
 
                                     model.Add(free_shift_sum_ld <= 2).OnlyEnforceIf(has_saturday_quality.Not())
                                     model.Add(sum(shift.get((w, d, 'L'), 0) for d in week_work_days) == 0).OnlyEnforceIf(has_ld_or_lq, has_saturday_quality.Not()) #regra 8
@@ -930,7 +961,7 @@ def free_days_week_6(model, shift, workers, week_to_days, working_days, data_adm
 #----------------------------------------CONSTRAINTS 3-DAY-QUALITY-WEEKEND-------------------------------------------------------------
 #--------------------------------------------------------------------------------------------------------------------------------------
 #--------------------------------------------------------------------------------------------------------------------------------------
-def day3_quality_weekend(model, shift, workers, working_days, c3d, contract_type, closed_holidays):
+def day3_quality_weekend(model, shift, workers, working_days, c3d, contract_type, closed_holidays, dec_first):
     # Add constraints to ensure 3-day weekends for Fridays and Mondays
     quality_3weekend_vars = {}
     for w in workers:
@@ -938,14 +969,14 @@ def day3_quality_weekend(model, shift, workers, working_days, c3d, contract_type
             quality_3weekend_vars[w] = []
             all_days = set(working_days[w]) | closed_holidays
             for d in all_days:
-                if d % 7 != 6:  # Saturday
+                if d % 7 != 6 or d + 1 > dec_first:  # Saturday
                     continue
                 # Check if Sunday is also a working day
                 if d + 1 in working_days[w] or d + 1 in closed_holidays:
                     thursday, friday, saturday, sunday, monday, tuesday = d - 2, d - 1, d, d + 1, d + 2, d + 3
                     if friday in working_days[w]:
                         friday_candidate = model.NewBoolVar(f"quality_weekend_3_fri_{w}_{friday}")
-                        model.Add(shift.get((w, friday, "LQ"), 0) + shift.get((w, friday, "LD"), 0) + shift.get((w, friday, "L"), 0) == 1).OnlyEnforceIf(friday_candidate)
+                        model.Add(shift.get((w, friday, "LQ"), 0) + shift.get((w, friday, "LD"), 0) + shift.get((w, friday, "L"), 0) + shift.get((w, friday, "F"), 0) == 1).OnlyEnforceIf(friday_candidate)
                         # Saturday must be LQ/F/L
                         model.Add(shift.get((w, saturday, "LQ"), 0) + shift.get((w, saturday, "F"), 0) + shift.get((w, saturday, "L"), 0) == 1).OnlyEnforceIf(friday_candidate)
                         # Sunday must be L/F
@@ -955,12 +986,12 @@ def day3_quality_weekend(model, shift, workers, working_days, c3d, contract_type
                         if thursday in working_days[w]:
                             model.Add(shift.get((w, thursday, "L"), 0) + shift.get((w, thursday, "LD"), 0) == 0).OnlyEnforceIf(friday_candidate)
                         quality_3weekend_vars[w].append((friday_candidate, saturday, friday // 30,))
-                        model.Add(shift.get((w, monday, "LQ"), 0) + shift.get((w, monday, "L"), 0) + shift.get((w, monday, "LD"), 0) == 0).OnlyEnforceIf(friday_candidate)
+                        model.Add(shift.get((w, monday, "LQ"), 0) + shift.get((w, monday, "L"), 0) + shift.get((w, monday, "LD"), 0) + shift.get((w, monday, "F"), 0) == 0).OnlyEnforceIf(friday_candidate)
 
                     if monday in working_days[w]:
                         monday_candidate = model.NewBoolVar(f"quality_weekend_3_mon_{w}_{monday}")
                         # Monday must be LQ/LD/L
-                        model.Add(shift.get((w, monday, "LQ"), 0) + shift.get((w, monday, "LD"), 0) + shift.get((w, monday, "L"), 0) == 1).OnlyEnforceIf(monday_candidate)
+                        model.Add(shift.get((w, monday, "LQ"), 0) + shift.get((w, monday, "LD"), 0) + shift.get((w, monday, "L"), 0) + shift.get((w, monday, "F"), 0) == 1).OnlyEnforceIf(monday_candidate)
                         # Saturday must be LQ/F/L
                         model.Add(shift.get((w, saturday, "LQ"), 0) + shift.get((w, saturday, "F"), 0) + shift.get((w, saturday, "L"), 0) == 1).OnlyEnforceIf(monday_candidate)
                         # Sunday must be L/F
@@ -969,7 +1000,7 @@ def day3_quality_weekend(model, shift, workers, working_days, c3d, contract_type
                         if tuesday in working_days[w]:
                             model.Add(shift.get((w, tuesday, "L"), 0) + shift.get((w, tuesday, "LD"), 0) == 0).OnlyEnforceIf(monday_candidate)
                         quality_3weekend_vars[w].append((monday_candidate, saturday, saturday // 30,))
-                        model.Add(shift.get((w, friday, "LQ"), 0) + shift.get((w, friday, "L"), 0) + shift.get((w, friday, "LD"), 0) == 0).OnlyEnforceIf(monday_candidate)
+                        model.Add(shift.get((w, friday, "LQ"), 0) + shift.get((w, friday, "L"), 0) + shift.get((w, friday, "LD"), 0) + shift.get((w, friday, "F"), 0) == 0).OnlyEnforceIf(monday_candidate)
 
             # Add 5-month spacing constraints between quality weekends
             for i in range(len(quality_3weekend_vars[w])):

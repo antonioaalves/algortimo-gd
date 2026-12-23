@@ -23,7 +23,7 @@ from src.algorithms.model_alcampo.alcampo_constraints import (
     tc_atribution, working_days_special_days, LQ_attribution, LD_attribution, assign_week_shift,
     working_day_shifts, free_day_next_2c, no_free__days_close, free_days_week_2_3,
     space_LQs, day2_quality_weekend, global_compensation_days, free_days_week_6,
-    limits_LDs_week, day3_quality_weekend, free_days_week_4_5, saturday_L_constraint
+    limits_LDs_week, day3_quality_weekend, free_days_week_4_5, saturday_L_constraint, consecutive_3_free_days
 )
 from src.algorithms.model_alcampo.optimization_alcampos import optimization_prediction
 from src.algorithms.solver.solver import configured_max_solver_time, solve
@@ -294,6 +294,7 @@ class AlcampoAlgorithm(BaseAlgorithm):
             data_demissao = adapted_data["data_demissao"]
             data_admissao = adapted_data["data_admissao"]
             posto_id = adapted_data["posto_id"]
+            dec_first = adapted_data["dec_first"]
 
             # Extract algorithm parameters
             shifts = self.parameters["shifts"]
@@ -364,7 +365,8 @@ class AlcampoAlgorithm(BaseAlgorithm):
             
             # Free days adjacent to weekends
             #free_day_next_2c(model, shift, workers, working_days, closed_holidays, period, complete_cycle_days, locked_days)
-            
+            consecutive_3_free_days(model, shift, workers, working_days, contract_type, fixed_days_off, fixed_LQs, period, complete_cycle_days)
+
             # Limit consecutive free days during the week
             no_free__days_close(model, shift, workers, working_days, cxx, contract_type, closed_holidays, days_of_year, period, locked_days, complete_cycle_days)
             
@@ -378,8 +380,8 @@ class AlcampoAlgorithm(BaseAlgorithm):
             
             # Compensation days constraint
             contingente_t = global_compensation_days(model, shift, workers_complete, working_days, set(special_days), week_to_days, working_shift, holiday_rules, sunday_rules, 
-                                                                    fixed_days_off, fixed_LQs, worker_absences, vacation_days, period, override_holiday_sunday, fixed_compensation_days, holiday_past_lds,
-                                                                    sunday_past_lds, closed_holidays, dummy_workers, workers_with_dummy, l_d)
+                                                     fixed_days_off, fixed_LQs, worker_absences, vacation_days, period, override_holiday_sunday, fixed_compensation_days, holiday_past_lds,
+                                                     sunday_past_lds, closed_holidays, dummy_workers, workers_with_dummy, l_d)
             
             # Limits LDs per week
             limits_LDs_week(model, shift, week_to_days, workers, special_days)
@@ -388,10 +390,10 @@ class AlcampoAlgorithm(BaseAlgorithm):
             free_days_week_4_5(model, shift, workers, week_to_days, working_days, data_admissao, data_demissao, fixed_days_off, fixed_LQs, contract_type, work_days_per_week, period, complete_cycle_days, locked_days, closed_holidays)           
 
             # Day2 quality weekends
-            quality_2weekend_vars = day2_quality_weekend(model, shift, workers, working_days, sundays, c2d, contract_type, closed_holidays, year_range, locked_days, complete_cycle_days)
+            quality_2weekend_vars = day2_quality_weekend(model, shift, workers, working_days, sundays, c2d, contract_type, closed_holidays, year_range, locked_days, complete_cycle_days, dec_first)
             
             # Constraint for 3-day quality weekends
-            quality_3weekend_vars = day3_quality_weekend(model, shift, workers, working_days, c3d, contract_type, closed_holidays)
+            quality_3weekend_vars = day3_quality_weekend(model, shift, workers, working_days, c3d, contract_type, closed_holidays, dec_first)
             
             free_days_week_6(model, shift, workers, week_to_days, working_days, data_admissao, data_demissao, fixed_days_off, fixed_LQs, contract_type, period, complete_cycle_days, locked_days, closed_holidays, quality_2weekend_vars, quality_3weekend_vars)
 
@@ -407,7 +409,7 @@ class AlcampoAlgorithm(BaseAlgorithm):
                                                      workers_past, h_plus, contingente_t, [], [], [], eci_sibling_results_flag, period, index_to_date, dummy_workers, workers_with_dummy,
                                                      pd.Series(['Worker'] + (unique_dates)),
                                                      max_time_seconds=self.max_solver_time_in_seconds,
-                                                     output_filename=os.path.join(root_dir, 'data', 'output', f'salsa_schedule_{self.process_id}.xlsx'))
+                                                     output_filename=os.path.join(root_dir, 'data', 'output', f'salsa_schedule_{self.process_id}'))
             #final_schedule_df = solve_alcampo(adapted_data, shifts, check_shift, check_shift_special, working_shift, max_continuous_days)
             self.final_schedule = pd.DataFrame(schedule_df).copy()
             
